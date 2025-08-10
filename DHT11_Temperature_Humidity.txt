@@ -1,0 +1,107 @@
+#include <reg51.h>
+#include <stdio.h>
+
+// Define LCD pins
+#define LCD_PORT P2
+sbit RS = P3^2; // Register Select pin
+sbit RW = P3^3; // Read/Write pin
+sbit EN = P3^4; // Enable pin
+
+// Define DHT11 pin (connected to P0.0)
+sbit DHT11 = P0^0;
+
+// Variables
+unsigned char temp, humidity;
+
+// Delay function
+void delay_ms(unsigned int ms) {
+    unsigned int i, j;
+    for (i = 0; i < ms; i++)
+        for (j = 0; j < 1275; j++);
+}
+
+// LCD functions
+void lcd_command(unsigned char cmd) {
+    LCD_PORT = cmd;
+    RS = 0; // Command mode
+    RW = 0; // Write mode
+    EN = 1;
+    delay_ms(1);
+    EN = 0;
+}
+
+void lcd_data(unsigned char data) {
+    LCD_PORT = data;
+    RS = 1; // Data mode
+    RW = 0; // Write mode
+    EN = 1;
+    delay_ms(1);
+    EN = 0;
+}
+
+void lcd_init() {
+    lcd_command(0x38); // 8-bit mode, 2 lines, 5x7 font
+    delay_ms(5);
+    lcd_command(0x0C); // Display ON, Cursor OFF
+    delay_ms(5);
+    lcd_command(0x01); // Clear display
+    delay_ms(5);
+    lcd_command(0x06); // Increment cursor
+    delay_ms(5);
+    lcd_command(0x80); // Move cursor to the first line
+}
+
+void lcd_print(char *str) {
+    while (*str) {
+        lcd_data(*str++);
+    }
+}
+
+// DHT11 functions
+void DHT11_start() {
+    DHT11 = 0; // Send start signal
+    delay_ms(20);
+    DHT11 = 1;
+    delay_ms(20);
+}
+
+unsigned char DHT11_read() {
+    unsigned char i, result = 0;
+    for (i = 0; i < 8; i++) {
+        while (!DHT11); // Wait for the high signal
+        delay_ms(1); // Simulate 30-40us wait
+        if (DHT11) {
+            result |= (1 << (7 - i)); // Read bit
+            while (DHT11); // Wait for low signal
+        }
+    }
+    return result;
+}
+
+void DHT11_getData() {
+    unsigned char check;
+    DHT11_start();
+    check = DHT11; // Read response
+    humidity = DHT11_read(); // Read humidity
+    temp = DHT11_read();     // Read temperature
+}
+
+// Main function
+void main() {
+    char buffer[16];
+    lcd_init();
+
+    while (1) {
+        DHT11_getData();
+
+        lcd_command(0x80); // Move to first line
+        sprintf(buffer, "Temp: %dC", temp);
+        lcd_print(buffer);
+
+        lcd_command(0xC0); // Move to second line
+        sprintf(buffer, "Hum: %d%%", humidity);
+        lcd_print(buffer);
+
+        delay_ms(1000); // Refresh every second
+    }
+}

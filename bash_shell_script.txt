@@ -1,0 +1,33 @@
+#!/bin/bash
+
+# Directory to save videos
+SAVE_DIR="/home/asus/videos1"
+mkdir -p "$SAVE_DIR"
+
+# Duration of each video (in milliseconds): 5 minutes = 300000 ms
+DURATION_MS=300000
+
+while true; do
+    # Timestamp for unique filename
+    TIMESTAMP=$(date +"%Y-%m-%d_%H-%M-%S")
+
+    # Filenames
+    H264_FILE="$SAVE_DIR/video_$TIMESTAMP.h264"
+    MP4_FILE="$SAVE_DIR/video_$TIMESTAMP.mp4"
+
+    echo "Recording video: $MP4_FILE"
+
+    # Record video (no preview)
+    libcamera-vid -t $DURATION_MS -n -o "$H264_FILE"
+
+    # Convert to MP4 using ffmpeg with generated timestamps
+    ffmpeg -fflags +genpts -i "$H264_FILE" -c copy "$MP4_FILE"
+
+    # Delete original .h264 to save space
+    rm "$H264_FILE"
+
+    echo "Saved and converted to: $MP4_FILE"
+
+    # Sleep for 1 hour (3600 seconds)
+    sleep 3600
+done
